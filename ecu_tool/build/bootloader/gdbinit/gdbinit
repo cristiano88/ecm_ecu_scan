@@ -1,0 +1,2 @@
+source C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader/gdbinit/symbols
+source C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader/gdbinit/connect

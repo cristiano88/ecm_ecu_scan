@@ -1,0 +1,39 @@
+menu "ECU Scanner"
+
+    config ECU_WIFI_SSID
+        string "WiFi AP SSID"
+        default "ECU_Scanner"
+        help
+            Nome da rede WiFi criada pelo ESP32.
+
+    config ECU_WIFI_PASSWORD
+        string "WiFi AP Password"
+        default ""
+        help
+            Senha do AP. Deixe vazio para rede aberta.
+
+    config ECU_WIFI_CHANNEL
+        int "WiFi channel"
+        range 1 13
+        default 6
+
+    config ECU_WIFI_MAX_STA
+        int "Max concurrent connections"
+        range 1 4
+        default 4
+
+    config ECU_CAN_TX_GPIO
+        int "CAN TX GPIO (SN65HVD230 pin D)"
+        range 0 39
+        default 21
+        help
+            GPIO conectado ao pino D (TXD) do SN65HVD230.
+
+    config ECU_CAN_RX_GPIO
+        int "CAN RX GPIO (SN65HVD230 pin R)"
+        range 0 39
+        default 22
+        help
+            GPIO conectado ao pino R (RXD) do SN65HVD230.
+
+endmenu

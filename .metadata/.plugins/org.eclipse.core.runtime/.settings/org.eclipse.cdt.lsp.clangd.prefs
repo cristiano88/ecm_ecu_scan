@@ -1,0 +1,4 @@
+additional_options=--compile-commands-dir\=C\:\\Users\\crist\\esp_idf_workspace\\ecu_tool\\build
+clangd_path=C\:\\Espressif\\tools\\esp-clang\\esp-19.1.2_20250312\\esp-clang\\bin\\clangd.exe
+eclipse.preferences.version=1
+query_driver=**

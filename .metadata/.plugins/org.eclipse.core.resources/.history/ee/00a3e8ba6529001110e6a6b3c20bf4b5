@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECU Scanner OBD-II</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;color:#ddd;font-family:'Segoe UI',Arial,sans-serif;min-height:100vh}
+header{background:#0a0a1a;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #00c8ff}
+h1{font-size:1.2rem;color:#00c8ff;letter-spacing:3px;font-weight:600}
+#bar{display:flex;align-items:center;gap:10px;font-size:.82rem}
+#led{width:12px;height:12px;border-radius:50%;background:#ff3333;box-shadow:0 0 6px #ff3333;flex-shrink:0}
+#led.on{background:#00e676;box-shadow:0 0 10px #00e676}
+#mil{display:none;color:#ff8c00;font-weight:700;font-size:.88rem}
+#mil.on{display:inline}
+
+/* ── Gauges ── */
+.gauges{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:18px}
+.gw{background:#1a1a1a;border:1px solid #252525;border-radius:14px;padding:14px 10px 10px;text-align:center;width:155px}
+.gv{font-size:1.5rem;font-weight:700;margin-top:4px}
+.gu{font-size:.68rem;color:#666;margin-top:1px}
+.gl{font-size:.7rem;color:#777;text-transform:uppercase;letter-spacing:1px;margin-top:5px}
+
+/* ── Data cards ── */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px;padding:0 18px 18px}
+.card{background:#1a1a1a;border:1px solid #252525;border-radius:8px;padding:11px 14px}
+.card .cl{font-size:.7rem;color:#777;text-transform:uppercase;letter-spacing:.8px}
+.card .cv{font-size:1.05rem;font-weight:600;color:#ddd;margin-top:3px}
+
+/* ── DTC section ── */
+.dtcs{padding:0 18px 18px}
+.dtcs h2{font-size:.82rem;color:#666;text-transform:uppercase;letter-spacing:2px;padding-bottom:8px;border-bottom:1px solid #222;margin-bottom:10px}
+.dtc-list{display:flex;flex-wrap:wrap;gap:7px;min-height:30px;margin-bottom:12px}
+.dtc-tag{background:#3a1200;border:1px solid #c04000;color:#ff7020;padding:3px 12px;border-radius:4px;font-family:monospace;font-size:.88rem}
+.dtc-none{color:#444;font-size:.82rem;padding:4px 0}
+button{background:#0a0a1a;color:#00c8ff;border:1px solid #00c8ff;padding:7px 16px;border-radius:6px;cursor:pointer;font-size:.82rem;letter-spacing:.8px;transition:.15s}
+button:hover{background:#00c8ff;color:#000}
+button.danger{border-color:#e53935;color:#e53935}
+button.danger:hover{background:#e53935;color:#fff}
+footer{text-align:center;padding:14px;color:#333;font-size:.72rem;border-top:1px solid #1a1a1a}
+#fg-rpm,#fg-spd,#fg-tmp,#fg-thr{transition:d .1s linear}
+
+/* ── CAN Diag Modal ── */
+#diag-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);
+  z-index:100;align-items:center;justify-content:center}
+#diag-overlay.open{display:flex}
+#diag-box{background:#1a1a1a;border:1px solid #333;border-radius:12px;
+  padding:24px 28px;max-width:420px;width:92%;position:relative}
+#diag-box h3{font-size:.95rem;letter-spacing:2px;text-transform:uppercase;
+  margin-bottom:16px;color:#00c8ff}
+#diag-result{font-size:1.3rem;font-weight:700;margin-bottom:14px;letter-spacing:2px}
+#diag-result.ok{color:#00e676}
+#diag-result.warn{color:#ffca28}
+#diag-result.err{color:#e53935}
+#diag-table{width:100%;border-collapse:collapse;font-size:.8rem;margin-bottom:16px}
+#diag-table td{padding:4px 6px;border-bottom:1px solid #252525}
+#diag-table td:first-child{color:#777;text-transform:uppercase;
+  letter-spacing:.6px;width:60%}
+#diag-table td:last-child{font-family:monospace;color:#ccc;text-align:right}
+#diag-close{position:absolute;top:12px;right:14px;background:none;
+  border:none;color:#555;font-size:1.2rem;cursor:pointer;padding:2px 6px}
+#diag-close:hover{color:#fff;background:none}
+#diag-spin{color:#00c8ff;font-size:.85rem;letter-spacing:1px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>&#9881; ECU SCANNER OBD-II</h1>
+  <div id="bar">
+    <div id="led"></div>
+    <span id="stxt">Conectando&hellip;</span>
+    <span id="mil">&#9888; CHECK ENGINE</span>
+    <button id="btn-diag" onclick="runCanDiag()">&#128268; Testar CAN</button>
+  </div>
+</header>
+
+<!-- ── CAN Diagnostic Modal ── -->
+<div id="diag-overlay">
+  <div id="diag-box">
+    <button id="diag-close" onclick="closeDiag()" title="Fechar">&times;</button>
+    <h3>&#128268; Diagnóstico CAN</h3>
+    <div id="diag-spin" style="display:none">Testando&hellip;</div>
+    <div id="diag-result" style="display:none"></div>
+    <table id="diag-table" style="display:none">
+      <tbody id="diag-tbody"></tbody>
+    </table>
+    <button onclick="closeDiag()">Fechar</button>
+  </div>
+</div>
+
+<!-- ── Gauge row ── -->
+<div class="gauges">
+
+  <div class="gw">
+    <svg width="135" height="82" viewBox="0 0 135 82" overflow="visible">
+      <path id="bg-rpm" fill="none" stroke="#222" stroke-width="10"/>
+      <path id="fg-rpm" fill="none" stroke="#00c8ff" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <div class="gv" id="v-rpm" style="color:#00c8ff">0</div>
+    <div class="gu">rpm</div>
+    <div class="gl">Motor</div>
+  </div>
+
+  <div class="gw">
+    <svg width="135" height="82" viewBox="0 0 135 82" overflow="visible">
+      <path id="bg-spd" fill="none" stroke="#222" stroke-width="10"/>
+      <path id="fg-spd" fill="none" stroke="#00e676" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <div class="gv" id="v-spd" style="color:#00e676">0</div>
+    <div class="gu">km/h</div>
+    <div class="gl">Velocidade</div>
+  </div>
+
+  <div class="gw">
+    <svg width="135" height="82" viewBox="0 0 135 82" overflow="visible">
+      <path id="bg-tmp" fill="none" stroke="#222" stroke-width="10"/>
+      <path id="fg-tmp" fill="none" stroke="#ff5722" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <div class="gv" id="v-tmp" style="color:#ff5722">--</div>
+    <div class="gu">&deg;C</div>
+    <div class="gl">Refrigerante</div>
+  </div>
+
+  <div class="gw">
+    <svg width="135" height="82" viewBox="0 0 135 82" overflow="visible">
+      <path id="bg-thr" fill="none" stroke="#222" stroke-width="10"/>
+      <path id="fg-thr" fill="none" stroke="#ffca28" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <div class="gv" id="v-thr" style="color:#ffca28">0</div>
+    <div class="gu">%</div>
+    <div class="gl">Acelerador</div>
+  </div>
+
+</div>
+
+<!-- ── Data cards ── -->
+<div class="grid">
+  <div class="card"><div class="cl">Carga do Motor</div>   <div class="cv"><span id="d-load">--</span> %</div></div>
+  <div class="card"><div class="cl">Pressão Admissão</div> <div class="cv"><span id="d-map">--</span> kPa</div></div>
+  <div class="card"><div class="cl">Temp. Ar Admissão</div><div class="cv"><span id="d-iat">--</span> &deg;C</div></div>
+  <div class="card"><div class="cl">Temp. Óleo Motor</div> <div class="cv"><span id="d-oil">--</span> &deg;C</div></div>
+  <div class="card"><div class="cl">Fluxo MAF</div>        <div class="cv"><span id="d-maf">--</span> g/s</div></div>
+  <div class="card"><div class="cl">Avanço Ignição</div>   <div class="cv"><span id="d-tim">--</span> &deg;</div></div>
+  <div class="card"><div class="cl">Nível Combustível</div><div class="cv"><span id="d-fuel">--</span> %</div></div>
+  <div class="card"><div class="cl">Tensão da Bateria</div><div class="cv"><span id="d-volt">--</span> V</div></div>
+</div>
+
+<!-- ── DTC section ── -->
+<div class="dtcs">
+  <h2>&#9888;&nbsp;Códigos de Falha (DTC)</h2>
+  <div class="dtc-list" id="dtcl">
+    <span class="dtc-none">Nenhum código de falha detectado</span>
+  </div>
+  <button class="danger" onclick="clearDTC()">&#10006;&nbsp;Limpar DTCs</button>
+</div>
+
+<footer>ESP32 &bull; OBD-II CAN 500 kbps &bull; SN65HVD230 &bull; 192.168.4.1</footer>
+
+<script>
+/* ── Gauge geometry ─────────────────────────────────────────── */
+const CX=67.5, CY=82, R=56;
+const START=215, SWEEP=230; // degrees
+
+function pt(cx,cy,r,deg){
+  const a=(deg-90)*Math.PI/180;
+  return [cx+r*Math.cos(a), cy+r*Math.sin(a)];
+}
+function arc(cx,cy,r,a0,a1){
+  if(a1<=a0) a1=a0+.01;
+  const [x0,y0]=pt(cx,cy,r,a0);
+  const [x1,y1]=pt(cx,cy,r,a1);
+  return `M${x0},${y0} A${r},${r},0,${a1-a0>180?1:0},1,${x1},${y1}`;
+}
+function gauge(bgId,fgId,val,max){
+  const full=arc(CX,CY,R,START,START+SWEEP);
+  document.getElementById(bgId).setAttribute('d',full);
+  const pct=Math.min(Math.max(val/max,0),1);
+  document.getElementById(fgId).setAttribute('d',
+    arc(CX,CY,R,START,START+SWEEP*pct));
+}
+
+/* init backgrounds */
+['rpm','spd','tmp','thr'].forEach(id=>gauge('bg-'+id,'fg-'+id,0,1));
+
+/* ── Update UI ──────────────────────────────────────────────── */
+function update(d){
+  const led=document.getElementById('led');
+  led.className=d.connected?'on':'';
+  document.getElementById('stxt').textContent=
+    d.connected?'ECU Conectada':'Aguardando ECU\u2026';
+  document.getElementById('mil').className=d.mil_on?'on':'';
+
+  if(d.connected){
+    gauge('bg-rpm','fg-rpm', d.rpm,      8000);
+    document.getElementById('v-rpm').textContent=Math.round(d.rpm);
+
+    gauge('bg-spd','fg-spd', d.speed,    220);
+    document.getElementById('v-spd').textContent=Math.round(d.speed);
+
+    /* coolant: map -40…130°C → 0…170 for gauge */
+    gauge('bg-tmp','fg-tmp', d.coolant_temp+40, 170);
+    document.getElementById('v-tmp').textContent=
+      d.coolant_temp.toFixed(0);
+
+    gauge('bg-thr','fg-thr', d.throttle, 100);
+    document.getElementById('v-thr').textContent=
+      d.throttle.toFixed(0);
+
+    document.getElementById('d-load').textContent = d.engine_load.toFixed(1);
+    document.getElementById('d-map').textContent  = d.intake_pressure.toFixed(0);
+    document.getElementById('d-iat').textContent  = d.intake_temp.toFixed(0);
+    document.getElementById('d-oil').textContent  = d.oil_temp.toFixed(0);
+    document.getElementById('d-maf').textContent  = d.maf_rate.toFixed(2);
+    document.getElementById('d-tim').textContent  = d.timing_advance.toFixed(1);
+    document.getElementById('d-fuel').textContent = d.fuel_level.toFixed(0);
+    document.getElementById('d-volt').textContent = d.module_voltage.toFixed(2);
+  }
+
+  const list=document.getElementById('dtcl');
+  if(d.dtcs && d.dtcs.length>0){
+    list.innerHTML=d.dtcs.map(c=>
+      `<span class="dtc-tag">${c}</span>`).join('');
+  } else {
+    list.innerHTML='<span class="dtc-none">Nenhum código de falha detectado</span>';
+  }
+}
+
+/* ── WebSocket ───────────────────────────────────────────────── */
+function wsConnect(){
+  const ws=new WebSocket('ws://192.168.4.1/ws');
+  ws.onmessage=e=>{try{update(JSON.parse(e.data));}catch(_){}};
+  ws.onclose=()=>setTimeout(wsConnect,1000);
+  ws.onerror=()=>ws.close();
+}
+wsConnect();
+
+async function clearDTC(){
+  if(!confirm('Deseja apagar todos os códigos de falha?')) return;
+  try{
+    const r=await fetch('/api/clear_dtc',{method:'POST'});
+    const j=await r.json();
+    alert(j.message||'Concluído');
+  }catch(_){ alert('Erro ao apagar DTCs'); }
+}
+
+/* ── CAN Diagnostic ─────────────────────────────────────────── */
+function closeDiag(){
+  document.getElementById('diag-overlay').classList.remove('open');
+}
+document.getElementById('diag-overlay').addEventListener('click',function(e){
+  if(e.target===this) closeDiag();
+});
+
+async function runCanDiag(){
+  const overlay=document.getElementById('diag-overlay');
+  const spin   =document.getElementById('diag-spin');
+  const res    =document.getElementById('diag-result');
+  const tbl    =document.getElementById('diag-table');
+  const tbody  =document.getElementById('diag-tbody');
+
+  /* Reset e mostra carregando */
+  spin.style.display='block';
+  res.style.display ='none';
+  tbl.style.display ='none';
+  tbody.innerHTML   ='';
+  overlay.classList.add('open');
+
+  let d;
+  try{
+    const r=await fetch('/api/diag/can');
+    d=await r.json();
+  }catch(_){
+    spin.style.display='none';
+    res.className='err';
+    res.textContent='ERRO DE REDE';
+    res.style.display='block';
+    return;
+  }
+  spin.style.display='none';
+
+  const colorMap={
+    'OK':                      'ok',
+    'SEM_ECU':                 'warn',
+    'ERRO_BUS':                'err',
+    'TRANSCEIVER_DESCONECTADO':'err',
+  };
+  const labelMap={
+    'OK':                      'OK \u2014 Barramento ativo',
+    'SEM_ECU':                 'SEM ECU \u2014 Barramento OK, ECU n\u00e3o responde',
+    'ERRO_BUS':                'ERRO BUS \u2014 Sem n\u00f3 no barramento ou erros elevados',
+    'TRANSCEIVER_DESCONECTADO':'TRANSCEIVER DESCONECTADO',
+  };
+  res.className  =colorMap[d.result]||'err';
+  res.textContent=labelMap[d.result]||d.result;
+  res.style.display='block';
+
+  /* twai_state_t: 0=STOPPED 1=RUNNING 2=BUS_OFF 3=RECOVERING */
+  const stateStr=['PARADO','RODANDO','BUS_OFF','RECUPERANDO'];
+  const rows=[
+    ['Estado do Bus',          stateStr[d.bus_state]??d.bus_state],
+    ['TX enviado',             d.tx_queued?'Sim':'N\u00e3o'],
+    ['Erros TX',               d.tx_error_counter],
+    ['Erros RX',               d.rx_error_counter],
+    ['Erros de Bus',           d.bus_error_count],
+    ['\u00c1rbitro perdido',   d.arb_lost_count],
+    ['Msgs perdidas RX',       d.rx_missed_count],
+  ];
+  tbody.innerHTML=rows.map(([l,v])=>
+    `<tr><td>${l}</td><td>${v}</td></tr>`).join('');
+  tbl.style.display='table';
+}
+
+</script>
+</body>
+</html>

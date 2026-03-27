@@ -1,0 +1,4 @@
+cmake --build . -- -v
+Error: could not load cache
+Build complete (1 errors, 0 warnings): C:\Users\crist\Downloads\ecu_scanner
+Total time taken to build the project: 240 ms

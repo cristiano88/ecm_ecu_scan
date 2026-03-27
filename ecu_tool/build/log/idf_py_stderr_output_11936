@@ -1,0 +1,11 @@
+Command: cmake -G Ninja -DPYTHON_DEPS_CHECKED=1 -DPYTHON=C:\Espressif\tools\python\v5.5.3\venv\Scripts\python.exe -DESP_PLATFORM=1 -DSDKCONFIG=sdkconfig -DCCACHE_ENABLE=0 C:\Users\crist\esp_idf_workspace\ecu_tool
+CMake Error at C:/esp/v5.5.3/esp-idf/tools/cmake/build.cmake:330 (message):
+  Failed to resolve component 'esp_mac' required by component 'main': unknown
+  name.
+Call Stack (most recent call first):
+  C:/esp/v5.5.3/esp-idf/tools/cmake/build.cmake:373 (__build_resolve_and_add_req)
+  C:/esp/v5.5.3/esp-idf/tools/cmake/build.cmake:687 (__build_expand_requirements)
+  C:/esp/v5.5.3/esp-idf/tools/cmake/project.cmake:741 (idf_build_process)
+  CMakeLists.txt:6 (project)
+
+

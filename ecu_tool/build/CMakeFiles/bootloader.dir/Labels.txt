@@ -1,0 +1,13 @@
+# Target labels
+ bootloader
+# Source files and their labels
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/CMakeFiles/bootloader
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/CMakeFiles/bootloader.rule
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/CMakeFiles/bootloader-complete.rule
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader-prefix/src/bootloader-stamp/bootloader-build.rule
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader-prefix/src/bootloader-stamp/bootloader-configure.rule
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader-prefix/src/bootloader-stamp/bootloader-download.rule
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader-prefix/src/bootloader-stamp/bootloader-install.rule
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader-prefix/src/bootloader-stamp/bootloader-mkdir.rule
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader-prefix/src/bootloader-stamp/bootloader-patch.rule
+C:/Users/crist/esp_idf_workspace/ecu_tool/build/bootloader-prefix/src/bootloader-stamp/bootloader-update.rule

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECU Scanner OBD-II</title>
+<style>
+/* ══════════════════════════════════════════════
+   VARIÁVEIS — Tema padrão: Cyber
+══════════════════════════════════════════════ */
+:root{
+  --bg:#111;--bg2:#1a1a1a;--bg3:#252525;
+  --accent:#00c8ff;--accent2:#00e676;--accent3:#ff5722;--accent4:#ffca28;
+  --text:#ddd;--text2:#666;--border:#252525;
+  --hdr-bg:#0a0a1a;--hdr-text:var(--accent);--hdr-border:var(--accent);
+  --g-rpm:#00c8ff;--g-spd:#00e676;--g-tmp:#ff5722;--g-thr:#ffca28;
+  --dtc-bg:#3a1200;--dtc-brd:#c04000;--dtc-txt:#ff7020;
+  --led-off:#ff3333;--led-on:#00e676;
+  --overlay:rgba(0,0,0,.78);
+}
+
+/* ── Tema: Sport ── */
+body.t-sport{
+  --bg:#0d0d0d;--bg2:#1a1010;--bg3:#2a1818;
+  --accent:#ff3d00;--accent2:#ffab00;--accent3:#ff6d00;--accent4:#ffd740;
+  --text:#eeddd8;--text2:#664444;--border:#2a1515;
+  --hdr-bg:#150808;--hdr-text:var(--accent);--hdr-border:var(--accent);
+  --g-rpm:#ff3d00;--g-spd:#ffab00;--g-tmp:#ff6d00;--g-thr:#ffd740;
+  --dtc-bg:#3a0000;--dtc-brd:#cc2200;--dtc-txt:#ff5533;
+}
+
+/* ── Tema: Matrix ── */
+body.t-matrix{
+  --bg:#030a03;--bg2:#071407;--bg3:#0c1e0c;
+  --accent:#00ff41;--accent2:#39ff14;--accent3:#00e676;--accent4:#b9ff00;
+  --text:#b0ffb0;--text2:#2a5a2a;--border:#0c1e0c;
+  --hdr-bg:#010501;--hdr-text:var(--accent);--hdr-border:var(--accent);
+  --g-rpm:#00ff41;--g-spd:#39ff14;--g-tmp:#00e676;--g-thr:#b9ff00;
+  --dtc-bg:#001a00;--dtc-brd:#009900;--dtc-txt:#00ff41;
+  --led-off:#1a4a1a;--led-on:#00ff41;
+}
+
+/* ── Tema: Claro ── */
+body.t-light{
+  --bg:#f0f2f5;--bg2:#ffffff;--bg3:#e4e6ea;
+  --accent:#1565c0;--accent2:#2e7d32;--accent3:#e64a19;--accent4:#f9a825;
+  --text:#212121;--text2:#757575;--border:#dde1e7;
+  --hdr-bg:#1565c0;--hdr-text:#ffffff;--hdr-border:#1565c0;
+  --g-rpm:#1565c0;--g-spd:#2e7d32;--g-tmp:#e64a19;--g-thr:#f9a825;
+  --dtc-bg:#fff3e0;--dtc-brd:#ef6c00;--dtc-txt:#bf360c;
+  --led-off:#c62828;--led-on:#2e7d32;
+  --overlay:rgba(0,0,0,.55);
+}
+
+/* ── Tema: Noturno ── */
+body.t-night{
+  --bg:#080818;--bg2:#100d28;--bg3:#1a1538;
+  --accent:#b388ff;--accent2:#82b1ff;--accent3:#ff80ab;--accent4:#ea80fc;
+  --text:#e0d8f0;--text2:#504870;--border:#1a1538;
+  --hdr-bg:#050312;--hdr-text:var(--accent);--hdr-border:var(--accent);
+  --g-rpm:#b388ff;--g-spd:#82b1ff;--g-tmp:#ff80ab;--g-thr:#ea80fc;
+  --dtc-bg:#200040;--dtc-brd:#7700cc;--dtc-txt:#dd44ff;
+}
+
+/* ══════════════════════════════════════════════
+   BASE
+══════════════════════════════════════════════ */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',Arial,sans-serif;min-height:100vh;transition:background .3s,color .3s}
+header{background:var(--hdr-bg);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--hdr-border);flex-wrap:wrap;gap:8px;position:relative}
+h1{font-size:1.1rem;color:var(--hdr-text);letter-spacing:3px;font-weight:600}
+#bar{display:flex;align-items:center;gap:8px;font-size:.82rem;flex-wrap:wrap}
+#led{width:12px;height:12px;border-radius:50%;background:var(--led-off);box-shadow:0 0 6px var(--led-off);flex-shrink:0;transition:.3s}
+#led.on{background:var(--led-on);box-shadow:0 0 10px var(--led-on)}
+#mil{display:none;color:var(--accent4);font-weight:700;font-size:.88rem}
+#mil.on{display:inline}
+
+/* ── Gauges ── */
+.gauges{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:18px}
+.gw{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px 10px 10px;text-align:center;width:155px;transition:background .3s,border-color .3s}
+.gv{font-size:1.5rem;font-weight:700;margin-top:4px}
+.gu{font-size:.68rem;color:var(--text2);margin-top:1px}
+.gl{font-size:.7rem;color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-top:5px}
+
+/* Gauge SVG colors via CSS */
+#bg-rpm,#bg-spd,#bg-tmp,#bg-thr{stroke:var(--bg3)}
+#fg-rpm{stroke:var(--g-rpm)}
+#fg-spd{stroke:var(--g-spd)}
+#fg-tmp{stroke:var(--g-tmp)}
+#fg-thr{stroke:var(--g-thr)}
+#fg-rpm,#fg-spd,#fg-tmp,#fg-thr{transition:d .1s linear,stroke .3s}
+#v-rpm{color:var(--g-rpm)}
+#v-spd{color:var(--g-spd)}
+#v-tmp{color:var(--g-tmp)}
+#v-thr{color:var(--g-thr)}
+
+/* ── Data cards ── */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px;padding:0 18px 18px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:11px 14px;transition:background .3s,border-color .3s}
+.card .cl{font-size:.7rem;color:var(--text2);text-transform:uppercase;letter-spacing:.8px}
+.card .cv{font-size:1.05rem;font-weight:600;color:var(--text);margin-top:3px}
+
+/* ── DTC section ── */
+.dtcs{padding:0 18px 18px}
+.dtcs h2{font-size:.82rem;color:var(--text2);text-transform:uppercase;letter-spacing:2px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:10px}
+.dtc-list{display:flex;flex-wrap:wrap;gap:7px;min-height:30px;margin-bottom:12px}
+.dtc-tag{background:var(--dtc-bg);border:1px solid var(--dtc-brd);color:var(--dtc-txt);padding:3px 12px;border-radius:4px;font-family:monospace;font-size:.88rem}
+.dtc-none{color:var(--text2);font-size:.82rem;padding:4px 0}
+
+/* ── Buttons ── */
+button{background:transparent;color:var(--accent);border:1px solid var(--accent);padding:6px 14px;border-radius:6px;cursor:pointer;font-size:.8rem;letter-spacing:.7px;transition:.15s}
+button:hover{background:var(--accent);color:var(--bg)}
+button.danger{border-color:#e53935;color:#e53935}
+button.danger:hover{background:#e53935;color:#fff}
+
+footer{text-align:center;padding:14px;color:var(--text2);font-size:.72rem;border-top:1px solid var(--border)}
+
+/* ══════════════════════════════════════════════
+   SELETOR DE TEMA
+══════════════════════════════════════════════ */
+#btn-theme{font-size:1rem;padding:4px 10px;letter-spacing:0}
+#theme-panel{display:none;position:absolute;top:54px;right:16px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:14px;z-index:200;gap:8px;flex-wrap:wrap;width:218px;
+  box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#theme-panel.open{display:flex}
+#theme-panel p{width:100%;font-size:.72rem;color:var(--text2);
+  text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+.tswatch{width:38px;height:38px;border-radius:9px;cursor:pointer;
+  border:2px solid transparent;transition:.15s;position:relative;overflow:hidden}
+.tswatch:hover{transform:scale(1.1)}
+.tswatch.active{border-color:var(--text)!important;box-shadow:0 0 0 2px var(--bg2)}
+.tswatch span{position:absolute;bottom:2px;left:0;right:0;
+  font-size:.45rem;text-align:center;color:rgba(255,255,255,.85);
+  font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+body.t-light .tswatch span{color:rgba(0,0,0,.6)}
+
+/* ══════════════════════════════════════════════
+   MODAL BASE
+══════════════════════════════════════════════ */
+.modal-overlay{display:none;position:fixed;inset:0;background:var(--overlay);
+  z-index:100;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal-box{background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:24px 28px;width:92%;position:relative}
+.modal-box h3{font-size:.92rem;letter-spacing:2px;text-transform:uppercase;
+  margin-bottom:14px;color:var(--accent)}
+.modal-close{position:absolute;top:12px;right:14px;background:none;
+  border:none;color:var(--text2);font-size:1.2rem;cursor:pointer;padding:2px 6px}
+.modal-close:hover{color:var(--text);background:none}
+
+/* ── CAN Diag Modal ── */
+#diag-box{max-width:420px}
+#diag-spin{color:var(--accent);font-size:.85rem;letter-spacing:1px}
+#diag-result{font-size:1.25rem;font-weight:700;margin-bottom:14px;letter-spacing:2px}
+#diag-result.ok{color:var(--accent2)}
+#diag-result.warn{color:var(--accent4)}
+#diag-result.err{color:#e53935}
+#diag-table{width:100%;border-collapse:collapse;font-size:.8rem;margin-bottom:16px}
+#diag-table td{padding:4px 6px;border-bottom:1px solid var(--border)}
+#diag-table td:first-child{color:var(--text2);text-transform:uppercase;
+  letter-spacing:.6px;width:60%}
+#diag-table td:last-child{font-family:monospace;color:var(--text);text-align:right}
+
+/* ── Mode 22 Scan Modal ── */
+#scan-box{max-width:500px;max-height:85vh;display:flex;flex-direction:column}
+#scan-subtitle{font-size:.75rem;color:var(--text2);margin-bottom:14px;flex-shrink:0}
+#scan-progress-wrap{margin-bottom:12px;flex-shrink:0}
+#scan-bar-bg{background:var(--bg3);border-radius:4px;height:6px}
+#scan-bar-fg{background:var(--accent);border-radius:4px;height:6px;width:0%;transition:width .3s}
+#scan-pct{font-size:.75rem;color:var(--text2);margin-top:4px}
+#scan-status{font-size:.88rem;margin-bottom:12px;flex-shrink:0}
+#scan-status.running{color:var(--accent4)}
+#scan-status.done{color:var(--accent2)}
+#scan-status.err{color:#e53935}
+#scan-hits{overflow-y:auto;flex:1;min-height:0}
+#scan-table{width:100%;border-collapse:collapse;font-size:.78rem}
+#scan-table th{color:var(--text2);text-transform:uppercase;letter-spacing:.6px;
+  padding:4px 6px;border-bottom:1px solid var(--border);text-align:left;
+  position:sticky;top:0;background:var(--bg2)}
+#scan-table td{padding:5px 6px;border-bottom:1px solid var(--bg3);
+  font-family:monospace;color:var(--text)}
+#scan-table td.pid-col{color:var(--accent);font-weight:600}
+#scan-btns{display:flex;gap:10px;margin-top:14px;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>&#9881; ECM OBD-II Info</h1>
+  <div id="bar">
+    <div id="led"></div>
+    <span id="stxt">Conectando&hellip;</span>
+    <span id="mil">&#9888; CHECK ENGINE</span>
+    <button id="btn-diag"  onclick="runCanDiag()">&#128268; CAN</button>
+    <button id="btn-scan"  onclick="openScanModal()">&#128269; Scan M22</button>
+    <button id="btn-theme" onclick="toggleThemePanel()" title="Tema">&#127912;</button>
+  </div>
+
+  <!-- Painel de temas -->
+  <div id="theme-panel">
+    <p>Escolha o tema</p>
+    <div class="tswatch" id="sw-cyber"
+         style="background:linear-gradient(135deg,#0a0a1a 50%,#003a4a)"
+         onclick="setTheme('cyber')" title="Cyber">
+      <span>Cyber</span></div>
+    <div class="tswatch" id="sw-sport"
+         style="background:linear-gradient(135deg,#150808 50%,#4a1000)"
+         onclick="setTheme('sport')" title="Sport">
+      <span>Sport</span></div>
+    <div class="tswatch" id="sw-matrix"
+         style="background:linear-gradient(135deg,#010501 50%,#004a10)"
+         onclick="setTheme('matrix')" title="Matrix">
+      <span>Matrix</span></div>
+    <div class="tswatch" id="sw-light"
+         style="background:linear-gradient(135deg,#e8eef5 50%,#bdd5f0)"
+         onclick="setTheme('light')" title="Claro">
+      <span style="color:rgba(0,0,0,.6)">Claro</span></div>
+    <div class="tswatch" id="sw-night"
+         style="background:linear-gradient(135deg,#050312 50%,#1a0840)"
+         onclick="setTheme('night')" title="Noturno">
+      <span>Noite</span></div>
+  </div>
+</header>
+
+<!-- ── CAN Diagnostic Modal ── -->
+<div id="diag-overlay" class="modal-overlay">
+  <div id="diag-box" class="modal-box">
+    <button class="modal-close" onclick="closeDiag()">&times;</button>
+    <h3>&#128268; Diagnóstico CAN</h3>
+    <div id="diag-spin" style="display:none">Testando&hellip;</div>
+    <div id="diag-result" style="display:none"></div>
+    <table id="diag-table" style="display:none">
+      <tbody id="diag-tbody"></tbody>
+    </table>
+    <button onclick="closeDiag()">Fechar</button>
+  </div>
+</div>
+
+<!-- ── Mode 22 Scan Modal ── -->
+<div id="scan-overlay" class="modal-overlay">
+  <div id="scan-box" class="modal-box">
+    <button class="modal-close" onclick="closeScanModal()">&times;</button>
+    <h3>&#128269; Scan Mode 22</h3>
+    <div id="scan-subtitle">Varre PIDs proprietários Ford/Siemens SIM (~25 s com carro ligado)</div>
+    <div id="scan-progress-wrap" style="display:none">
+      <div id="scan-bar-bg"><div id="scan-bar-fg"></div></div>
+      <div id="scan-pct">0 / 0</div>
+    </div>
+    <div id="scan-status"></div>
+    <div id="scan-hits">
+      <table id="scan-table" style="display:none">
+        <thead><tr><th>PID</th><th>Bytes brutos</th><th>Len</th></tr></thead>
+        <tbody id="scan-tbody"></tbody>
+      </table>
+    </div>
+    <div id="scan-btns">
+      <button id="scan-start-btn" onclick="startScan()">&#9654; Iniciar Scan</button>
+      <button onclick="closeScanModal()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Gauges ── -->
+<div class="gauges">
+
+  <div class="gw">
+    <svg width="135" height="82" viewBox="0 0 135 82" overflow="visible">
+      <path id="bg-rpm" fill="none" stroke-width="10"/>
+      <path id="fg-rpm" fill="none" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <div class="gv" id="v-rpm">0</div>
+    <div class="gu">rpm</div>
+    <div class="gl">Motor</div>
+  </div>
+
+  <div class="gw">
+    <svg width="135" height="82" viewBox="0 0 135 82" overflow="visible">
+      <path id="bg-spd" fill="none" stroke-width="10"/>
+      <path id="fg-spd" fill="none" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <div class="gv" id="v-spd">0</div>
+    <div class="gu">km/h</div>
+    <div class="gl">Velocidade</div>
+  </div>
+
+  <div class="gw">
+    <svg width="135" height="82" viewBox="0 0 135 82" overflow="visible">
+      <path id="bg-tmp" fill="none" stroke-width="10"/>
+      <path id="fg-tmp" fill="none" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <div class="gv" id="v-tmp">--</div>
+    <div class="gu">&deg;C</div>
+    <div class="gl">Arrefecimento</div>
+  </div>
+
+  <div class="gw">
+    <svg width="135" height="82" viewBox="0 0 135 82" overflow="visible">
+      <path id="bg-thr" fill="none" stroke-width="10"/>
+      <path id="fg-thr" fill="none" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <div class="gv" id="v-thr">0</div>
+    <div class="gu">%</div>
+    <div class="gl">Acelerador</div>
+  </div>
+
+</div>
+
+<!-- ── Data cards ── -->
+<div class="grid">
+  <div class="card"><div class="cl">Carga do Motor</div>   <div class="cv"><span id="d-load">--</span> %</div></div>
+  <div class="card"><div class="cl">Pressão Admissão</div> <div class="cv"><span id="d-map">--</span> kPa</div></div>
+  <div class="card"><div class="cl">Temp. Ar Admissão</div><div class="cv"><span id="d-iat">--</span> &deg;C</div></div>
+  <div class="card"><div class="cl">Temp. Óleo Motor</div> <div class="cv"><span id="d-oil">--</span> &deg;C</div></div>
+  <div class="card"><div class="cl">Fluxo MAF</div>        <div class="cv"><span id="d-maf">--</span> g/s</div></div>
+  <div class="card"><div class="cl">Avanço Ignição</div>   <div class="cv"><span id="d-tim">--</span> &deg;</div></div>
+  <div class="card"><div class="cl">Nível Combustível</div><div class="cv"><span id="d-fuel">--</span> %</div></div>
+  <div class="card"><div class="cl">Tensão da Bateria</div><div class="cv"><span id="d-volt">--</span> V</div></div>
+  <div class="card"><div class="cl">Tipo Combustível</div> <div class="cv"><span id="d-ftype">--</span></div></div>
+  <div class="card"><div class="cl">Teor de Etanol</div>   <div class="cv"><span id="d-eth">--</span> %</div></div>
+  <div class="card"><div class="cl">Sonda Lambda B1S1</div><div class="cv"><span id="d-lam1">--</span> mV</div></div>
+  <div class="card"><div class="cl">Sonda Lambda B1S2</div><div class="cv"><span id="d-lam2">--</span> mV</div></div>
+  <div class="card"><div class="cl">Tempo de Injeção</div> <div class="cv"><span id="d-inj">--</span> ms</div></div>
+</div>
+
+<!-- ── DTC section ── -->
+<div class="dtcs">
+  <h2>&#9888;&nbsp;Códigos de Falha (DTC)</h2>
+  <div class="dtc-list" id="dtcl">
+    <span class="dtc-none">Nenhum código de falha detectado</span>
+  </div>
+  <button class="danger" onclick="clearDTC()">&#10006;&nbsp;Limpar DTCs</button>
+</div>
+
+<footer>ESP32 &bull; OBD-II CAN 500 kbps &bull; SN65HVD230 &bull; 192.168.4.1</footer>
+
+<script>
+/* ── Gauge geometry ─────────────────────────────────────────── */
+const CX=67.5,CY=82,R=56,START=215,SWEEP=230;
+function pt(cx,cy,r,deg){const a=(deg-90)*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)];}
+function arc(cx,cy,r,a0,a1){
+  if(a1<=a0)a1=a0+.01;
+  const[x0,y0]=pt(cx,cy,r,a0),[x1,y1]=pt(cx,cy,r,a1);
+  return`M${x0},${y0} A${r},${r},0,${a1-a0>180?1:0},1,${x1},${y1}`;
+}
+function gauge(bgId,fgId,val,max){
+  const full=arc(CX,CY,R,START,START+SWEEP);
+  document.getElementById(bgId).setAttribute('d',full);
+  document.getElementById(fgId).setAttribute('d',
+    arc(CX,CY,R,START,START+SWEEP*Math.min(Math.max(val/max,0),1)));
+}
+['rpm','spd','tmp','thr'].forEach(id=>gauge('bg-'+id,'fg-'+id,0,1));
+
+/* ── Update UI ──────────────────────────────────────────────── */
+function update(d){
+  const led=document.getElementById('led');
+  led.className=d.connected?'on':'';
+  document.getElementById('stxt').textContent=d.connected?'ECU Conectada':'Aguardando ECU\u2026';
+  document.getElementById('mil').className=d.mil_on?'on':'';
+  if(d.connected){
+    gauge('bg-rpm','fg-rpm',d.rpm,8000);
+    document.getElementById('v-rpm').textContent=Math.round(d.rpm);
+    gauge('bg-spd','fg-spd',d.speed,220);
+    document.getElementById('v-spd').textContent=Math.round(d.speed);
+    gauge('bg-tmp','fg-tmp',d.coolant_temp+40,170);
+    document.getElementById('v-tmp').textContent=d.coolant_temp.toFixed(0);
+    gauge('bg-thr','fg-thr',d.throttle,100);
+    document.getElementById('v-thr').textContent=d.throttle.toFixed(0);
+    document.getElementById('d-load').textContent=d.engine_load.toFixed(1);
+    document.getElementById('d-map').textContent =d.intake_pressure.toFixed(0);
+    document.getElementById('d-iat').textContent =d.intake_temp.toFixed(0);
+    document.getElementById('d-oil').textContent =d.oil_temp!=null?d.oil_temp.toFixed(0):'--';
+    document.getElementById('d-maf').textContent =d.maf_rate.toFixed(2);
+    document.getElementById('d-tim').textContent =d.timing_advance.toFixed(1);
+    document.getElementById('d-fuel').textContent=d.fuel_level!=null?d.fuel_level.toFixed(0):'--';
+    document.getElementById('d-volt').textContent=d.module_voltage!=null?d.module_voltage.toFixed(2):'--';
+    const fn={1:'Gasolina',2:'Metanol',3:'Etanol',4:'Diesel',5:'GLP',6:'GNV',
+      9:'Bifuel Gás',10:'Bifuel Met.',11:'Bifuel Eta.',14:'Flex',15:'Bifuel Ele.'};
+    document.getElementById('d-ftype').textContent=d.fuel_type?(fn[d.fuel_type]||'Tipo '+d.fuel_type):'--';
+    document.getElementById('d-eth').textContent=d.ethanol_pct!=null?d.ethanol_pct.toFixed(1):'--';
+    document.getElementById('d-lam1').textContent=d.lambda1_mv!=null?Math.round(d.lambda1_mv):'--';
+    document.getElementById('d-lam2').textContent=d.lambda2_mv!=null?Math.round(d.lambda2_mv):'--';
+    document.getElementById('d-inj').textContent =d.inj_time_ms!=null?d.inj_time_ms.toFixed(3):'--';
+  }
+  const list=document.getElementById('dtcl');
+  if(d.dtcs&&d.dtcs.length>0){
+    list.innerHTML=d.dtcs.map(c=>`<span class="dtc-tag">${c}</span>`).join('');
+  }else{
+    list.innerHTML='<span class="dtc-none">Nenhum código de falha detectado</span>';
+  }
+}
+
+/* ── WebSocket ───────────────────────────────────────────────── */
+function wsConnect(){
+  const ws=new WebSocket('ws://192.168.4.1/ws');
+  ws.onmessage=e=>{try{update(JSON.parse(e.data));}catch(_){}};
+  ws.onclose=()=>setTimeout(wsConnect,1000);
+  ws.onerror=()=>ws.close();
+}
+wsConnect();
+
+/* ── DTC ─────────────────────────────────────────────────────── */
+async function clearDTC(){
+  if(!confirm('Deseja apagar todos os códigos de falha?'))return;
+  try{
+    const r=await fetch('/api/clear_dtc',{method:'POST'});
+    const j=await r.json();
+    alert(j.message||'Concluído');
+  }catch(_){alert('Erro ao apagar DTCs');}
+}
+
+/* ── CAN Diagnostic ─────────────────────────────────────────── */
+function closeDiag(){document.getElementById('diag-overlay').classList.remove('open');}
+document.getElementById('diag-overlay').addEventListener('click',function(e){if(e.target===this)closeDiag();});
+async function runCanDiag(){
+  const ov=document.getElementById('diag-overlay');
+  const sp=document.getElementById('diag-spin');
+  const rs=document.getElementById('diag-result');
+  const tb=document.getElementById('diag-table');
+  const td=document.getElementById('diag-tbody');
+  sp.style.display='block';rs.style.display='none';tb.style.display='none';
+  td.innerHTML='';ov.classList.add('open');
+  let d;
+  try{const r=await fetch('/api/diag/can');d=await r.json();}
+  catch(_){sp.style.display='none';rs.className='err';rs.textContent='ERRO DE REDE';rs.style.display='block';return;}
+  sp.style.display='none';
+  const cm={'OK':'ok','SEM_ECU':'warn','ERRO_BUS':'err','TRANSCEIVER_DESCONECTADO':'err'};
+  const lm={'OK':'OK \u2014 Barramento ativo','SEM_ECU':'SEM ECU \u2014 Barramento OK, ECU n\u00e3o responde',
+    'ERRO_BUS':'ERRO BUS \u2014 Sem n\u00f3 no barramento ou erros elevados',
+    'TRANSCEIVER_DESCONECTADO':'TRANSCEIVER DESCONECTADO'};
+  rs.className=cm[d.result]||'err';rs.textContent=lm[d.result]||d.result;rs.style.display='block';
+  const ss=['PARADO','RODANDO','BUS_OFF','RECUPERANDO'];
+  const rows=[['Estado do Bus',ss[d.bus_state]??d.bus_state],['TX enviado',d.tx_queued?'Sim':'N\u00e3o'],
+    ['Erros TX',d.tx_error_counter],['Erros RX',d.rx_error_counter],
+    ['Erros de Bus',d.bus_error_count],['\u00c1rbitro perdido',d.arb_lost_count],
+    ['Msgs perdidas RX',d.rx_missed_count]];
+  td.innerHTML=rows.map(([l,v])=>`<tr><td>${l}</td><td>${v}</td></tr>`).join('');
+  tb.style.display='table';
+}
+
+/* ── Mode 22 Scan ───────────────────────────────────────────── */
+let scanPollTimer=null;
+function openScanModal(){document.getElementById('scan-overlay').classList.add('open');}
+function closeScanModal(){
+  if(scanPollTimer){clearInterval(scanPollTimer);scanPollTimer=null;}
+  document.getElementById('scan-overlay').classList.remove('open');
+}
+document.getElementById('scan-overlay').addEventListener('click',function(e){if(e.target===this)closeScanModal();});
+function setScanStatus(txt,cls){const el=document.getElementById('scan-status');el.textContent=txt;el.className=cls||'';}
+function renderScanResults(d){
+  const tbody=document.getElementById('scan-tbody');
+  const tbl=document.getElementById('scan-table');
+  if(!d.hits||d.hits.length===0){
+    tbody.innerHTML='<tr><td colspan="3" style="color:var(--text2);text-align:center">Nenhum PID respondeu</td></tr>';
+  }else{
+    tbody.innerHTML=d.hits.map(h=>{
+      const raw=h.raw.match(/.{2}/g).slice(0,h.len).join(' ');
+      return`<tr><td class="pid-col">${h.pid}</td><td>${raw}</td><td>${h.len}</td></tr>`;
+    }).join('');
+  }
+  tbl.style.display='table';
+}
+function updateScanProgress(d){
+  const total=d.total||1;
+  const pct=Math.round((d.scanned/total)*100);
+  document.getElementById('scan-bar-fg').style.width=pct+'%';
+  document.getElementById('scan-pct').textContent=d.scanned+' / '+total+' PIDs  ('+d.found+' encontrado'+(d.found!==1?'s':'')+')';
+}
+async function pollScanStatus(){
+  try{
+    const r=await fetch('/api/scan_m22');const d=await r.json();
+    updateScanProgress(d);
+    if(d.state==='done'){
+      clearInterval(scanPollTimer);scanPollTimer=null;
+      setScanStatus('Concluído em '+(d.duration_ms/1000).toFixed(1)+' s — '+d.found+' PID'+(d.found!==1?'s':'')+' encontrado'+(d.found!==1?'s':''),'done');
+      renderScanResults(d);
+      document.getElementById('scan-start-btn').disabled=false;
+      document.getElementById('scan-start-btn').textContent='\u25B6 Novo Scan';
+    }
+  }catch(_){}
+}
+async function startScan(){
+  const btn=document.getElementById('scan-start-btn');
+  btn.disabled=true;
+  document.getElementById('scan-table').style.display='none';
+  document.getElementById('scan-tbody').innerHTML='';
+  document.getElementById('scan-progress-wrap').style.display='block';
+  document.getElementById('scan-bar-fg').style.width='0%';
+  document.getElementById('scan-pct').textContent='0 / 0';
+  setScanStatus('Scanning\u2026 (carro deve estar ligado)','running');
+  try{
+    const r=await fetch('/api/scan_m22',{method:'POST'});const d=await r.json();
+    if(d.status!=='started'){setScanStatus('Erro: '+(d.message||'falha'),'err');btn.disabled=false;return;}
+  }catch(_){setScanStatus('Erro de rede','err');btn.disabled=false;return;}
+  scanPollTimer=setInterval(pollScanStatus,500);
+}
+
+/* ── Gerenciador de Temas ────────────────────────────────────── */
+const THEME_CLASSES=['t-sport','t-matrix','t-light','t-night'];
+
+function setTheme(id){
+  THEME_CLASSES.forEach(c=>document.body.classList.remove(c));
+  if(id!=='cyber') document.body.classList.add('t-'+id);
+  document.querySelectorAll('.tswatch').forEach(s=>s.classList.remove('active'));
+  const sw=document.getElementById('sw-'+id);
+  if(sw) sw.classList.add('active');
+  try{localStorage.setItem('obd2-theme',id);}catch(_){}
+  document.getElementById('theme-panel').classList.remove('open');
+}
+
+function toggleThemePanel(){
+  document.getElementById('theme-panel').classList.toggle('open');
+}
+
+/* Fecha painel ao clicar fora */
+document.addEventListener('click',function(e){
+  const panel=document.getElementById('theme-panel');
+  const btn=document.getElementById('btn-theme');
+  if(panel.classList.contains('open')&&!panel.contains(e.target)&&e.target!==btn){
+    panel.classList.remove('open');
+  }
+});
+
+/* Carrega tema salvo */
+(function(){
+  let saved='cyber';
+  try{saved=localStorage.getItem('obd2-theme')||'cyber';}catch(_){}
+  setTheme(saved);
+})();
+</script>
+</body>
+</html>
